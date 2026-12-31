@@ -11210,6 +11210,22 @@ const dismissPremiumSignupModal = (() => {
   }
 })()
 
+const dismissPremiumUpsellModal = (() => {
+  let dismissed = new WeakSet()
+  /** @param {Element} $surface */
+  return function dismissPremiumUpsellModal($surface) {
+    if (!enabled || !settings.hidePremiumUpsells || !$surface.matches('[role="dialog"][data-open]') || dismissed.has($surface)) return
+    let $actions = $surface.querySelector('[data-slot="xds-modal-footer-actions"]')
+    if ($actions?.closest('[data-slot="xds-modal-surface"]') != $surface) return
+    let $upgrade = $actions.querySelector(':scope > a[data-slot="xds-button"][href^="/i/premium_sign_up"]')
+    let $later = /** @type {HTMLButtonElement} */ ($actions.querySelector(':scope > button[data-slot="xds-button"].bg-btn-secondary'))
+    if (!$upgrade || !$later || $later.disabled) return
+    dismissed.add($surface)
+    log('hidePremiumUpsells: automatically dismissing Premium upsell modal')
+    $later.click()
+  }
+})()
+
 /** @param {Element} $shell */
 function observeAccountHovercard($shell) {
   let $card = null
@@ -11499,6 +11515,7 @@ const observeOverlays = (() => {
         let waits = modalDiscoveryObservers.get($portal)
         if (waits) disconnectObservers(waits, 'modal')
         modalDiscoveryObservers.delete($portal)
+        dismissPremiumUpsellModal($surface)
         // Persistent lifecycle checks: detect surface removal/replacement after discovery.
         for (let $parent = $surface.parentElement; $parent && $parent != $portal; $parent = $parent.parentElement) {
           observer.observe($parent, {childList: true})
